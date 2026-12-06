@@ -9,6 +9,7 @@
 #   sigmaos-hardware pci        List PCI devices
 #   sigmaos-hardware full       Full lshw dump (short format)
 #   sigmaos-hardware battery    Battery health details
+#   sigmaos-hardware --json     Machine-readable summary
 #   -h, --help                  Show this help
 #
 # Exit code: 0 ok, 1 usage error.
@@ -25,6 +26,7 @@ Usage: $PROG [command]
   pci       PCI devices
   full      Full lshw -short dump
   battery   Battery charge cycles / health
+  --json    Machine-readable system summary
   -h, --help
 EOF
 }
@@ -91,8 +93,44 @@ cmd_battery() {
     fi
 }
 
+jstr() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+
+cmd_summary_json() {
+    local os=""
+    . /etc/os-release 2>/dev/null && os="$PRETTY_NAME"
+    local gpu
+    gpu=$(lspci -nn 2>/dev/null | grep -iE 'vga|3d|display' | sed 's/^[[:space:]]*//' | paste -sd';' -)
+    local disks
+    disks=$(lsblk -d -o NAME,SIZE,MODEL,TRAN 2>/dev/null | grep -v loop | grep -v '^NAME' | head -8 | paste -sd';' -)
+    local bat_health=""
+    for d in /sys/class/power_supply/*; do
+        [[ "$(cat "$d/type" 2>/dev/null)" == "Battery" ]] || continue
+        local f de
+        f=$(cat "$d/energy_full" 2>/dev/null || cat "$d/charge_full" 2>/dev/null)
+        de=$(cat "$d/energy_full_design" 2>/dev/null || cat "$d/charge_full_design" 2>/dev/null)
+        [[ -n "$f" && -n "$de" && "$de" -gt 0 ]] && bat_health=$(( f * 100 / de ))
+        break
+    done
+    cat <<EOF
+{
+  "vendor": "$(jstr "$(vendor)")",
+  "model": "$(jstr "$(model_name)")",
+  "kernel": "$(uname -r)",
+  "os": "$(jstr "$os")",
+  "arch": "$(uname -m)",
+  "cpu_model": "$(jstr "$(cpu_model)")",
+  "cpu_threads": $(nproc 2>/dev/null || echo 0),
+  "mem_total": "$(mem_total)",
+  "gpu": "$(jstr "$gpu")",
+  "disks": "$(jstr "$disks")",
+  "battery_health_pct": ${bat_health:-null}
+}
+EOF
+}
+
 case "${1:-summary}" in
-    ""|summary)   cmd_summary ;;
+    --json)        cmd_summary_json ;;
+    ""|summary)    cmd_summary ;;
     usb)          cmd_usb ;;
     pci)          cmd_pci ;;
     full)         cmd_full ;;
