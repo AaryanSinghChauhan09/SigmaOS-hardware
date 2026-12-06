@@ -1,0 +1,26 @@
+# ---
+# schema: .sigmaos-component JSON schema
+# ---
+
+[component]
+name = "sigmaos-hardware"
+kind = "system_tool"
+version = "0.1.0"
+format = "bash"
+id = "sigmaos-hardware"
+license = "GPL-3.0-or-later"
+description = "Hardware inventory — system summary, USB/PCI trees, battery health (lshw/lsusb/lspci)."
+
+[component.metadata]
+category = "sigmaos"
+branch = "main"
+docs = "github-wiki"
+
+[contract]
+provides = ["hardware_info"]
+depends_on = []
+
+[maturity]
+status = "Stable"
+test_evidence = "bash -n clean; summary verified on Acer Aspire"
+next_milestone = ""

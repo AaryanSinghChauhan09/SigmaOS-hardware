@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# sigmaos-hardware — hardware inventory for SigmaOS.
+# lshw/lsusb/lspci/hwinfo aggregation: summary, components, USB, PCI.
+# Inspired by GNOME Settings > About and hardinfo.
+#
+# Commands:
+#   sigmaos-hardware            System summary (model, CPU, RAM, GPU, disks)
+#   sigmaos-hardware usb        List USB devices
+#   sigmaos-hardware pci        List PCI devices
+#   sigmaos-hardware full       Full lshw dump (short format)
+#   sigmaos-hardware battery    Battery health details
+#   -h, --help                  Show this help
+#
+# Exit code: 0 ok, 1 usage error.
+
+set -u
+PROG="sigmaos-hardware"
+
+usage() {
+    cat <<EOF
+Usage: $PROG [command]
+
+  (none)    System summary — model, CPU, RAM, GPU, disks
+  usb       USB device tree
+  pci       PCI devices
+  full      Full lshw -short dump
+  battery   Battery charge cycles / health
+  -h, --help
+EOF
+}
+
+cpu_model() { lscpu 2>/dev/null | awk -F: '/Model name/{gsub(/^ +/,"",$2);print $2;exit}'; }
+cpu_cores() { nproc 2>/dev/null; }
+mem_total() { free -h 2>/dev/null | awk '/^Mem:/{print $2}'; }
+model_name() { cat /sys/class/dmi/id/product_name 2>/dev/null || hostnamectl 2>/dev/null | awk -F': ' '/Chassis/{print $2}'; }
+vendor()     { cat /sys/class/dmi/id/sys_vendor 2>/dev/null; }
+
+cmd_summary() {
+    echo "== System =="
+    echo "  Vendor:  $(vendor)"
+    echo "  Model:   $(model_name)"
+    echo "  Kernel:  $(uname -r)"
+    echo "  OS:      $(. /etc/os-release 2>/dev/null && echo "$PRETTY_NAME")"
+    echo
+    echo "== CPU =="
+    echo "  $(cpu_model)"
+    echo "  Cores/threads: $(nproc) / $(grep -c ^processor /proc/cpuinfo 2>/dev/null)"
+    echo "  Arch: $(uname -m)"
+    echo
+    echo "== Memory =="
+    free -h | awk 'NR==2{print "  Total: "$2"  Used: "$3"  Available: "$7}'
+    echo
+    echo "== GPU =="
+    lspci -nn 2>/dev/null | grep -iE 'vga|3d|display' | sed 's/^/  /' || echo "  (none found)"
+    echo
+    echo "== Storage =="
+    lsblk -d -o NAME,SIZE,MODEL,TRAN 2>/dev/null | grep -v loop | head -8 | sed 's/^/  /'
+}
+
+cmd_usb() {
+    command -v lsusb >/dev/null 2>&1 && lsusb -t || lsusb 2>/dev/null || { echo "$PROG: lsusb not installed"; return 2; }
+}
+
+cmd_pci() {
+    command -v lspci >/dev/null 2>&1 && lspci || { echo "$PROG: lspci not installed"; return 2; }
+}
+
+cmd_full() {
+    command -v lshw >/dev/null 2>&1 && lshw -short || { echo "$PROG: lshw not installed (sudo pacman -S lshw)"; return 2; }
+}
+
+cmd_battery() {
+    if [[ ! -d /sys/class/power_supply/BAT* ]]; then
+        for d in /sys/class/power_supply/*; do
+            [[ "$(cat "$d/type" 2>/dev/null)" == "Battery" ]] && BAT="$d" && break
+        done
+    else
+        BAT=$(echo /sys/class/power_supply/BAT*)
+    fi
+    [[ -z "${BAT:-}" ]] && { echo "$PROG: no battery detected"; return 0; }
+    echo "Battery: $BAT"
+    for f in capacity status cycle_count energy_full energy_full_design charge_full charge_full_design voltage_now current_now; do
+        [[ -f "$BAT/$f" ]] && printf "  %-22s %s\n" "$f:" "$(cat "$BAT/$f" 2>/dev/null)"
+    done
+    # Health %
+    local full design
+    full=$(cat "$BAT/energy_full" 2>/dev/null || cat "$BAT/charge_full" 2>/dev/null)
+    design=$(cat "$BAT/energy_full_design" 2>/dev/null || cat "$BAT/charge_full_design" 2>/dev/null)
+    if [[ -n "$full" && -n "$design" && "$design" -gt 0 ]]; then
+        echo "  Health: $(( full * 100 / design ))%"
+    fi
+}
+
+case "${1:-summary}" in
+    ""|summary)   cmd_summary ;;
+    usb)          cmd_usb ;;
+    pci)          cmd_pci ;;
+    full)         cmd_full ;;
+    battery)      cmd_battery ;;
+    -h|--help|help) usage; exit 0 ;;
+    *) echo "$PROG: unknown command: $1" >&2; usage >&2; exit 1 ;;
+esac
