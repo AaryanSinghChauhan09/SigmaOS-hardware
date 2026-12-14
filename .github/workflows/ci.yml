@@ -28,5 +28,8 @@ jobs:
       - name: Smoke (--help)
         run: ./sigmaos-hardware --help >/dev/null
 
+      - name: Smoke tests
+        run: bash tests/smoke.sh
+
       - name: shellcheck (if available)
         run: command -v shellcheck >/dev/null && shellcheck -S warning sigmaos-hardware || true
