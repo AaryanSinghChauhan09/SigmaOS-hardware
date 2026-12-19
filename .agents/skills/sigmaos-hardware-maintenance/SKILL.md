@@ -1,6 +1,6 @@
 ---
 name: sigmaos-hardware-maintenance
-description: Maintain SigmaOS-hardware (sigmaos): Hardware inventory — system summary, USB/PCI trees, battery health (lshw/lsusb/lspci).
+description: "Maintain SigmaOS-hardware (sigmaos): Hardware inventory — system summary, USB/PCI trees, battery health (lshw/lsusb/lspci)."
 ---
 
 # SigmaOS-hardware Maintenance & Parity Skill
