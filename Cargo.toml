@@ -3,7 +3,7 @@ name = "sigmaos-hardware"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "SigmaOS component: SigmaOS-hardware"
+description = "Hardware inventory â system summary, USB/PCI trees, battery health (lshw/lsusb/lspci)."
 [[bin]]
 name = "sigmaos-hardware"
 path = "src/main.rs"
