@@ -8,6 +8,7 @@ kind = "system_tool"
 version = "0.1.0"
 format = "bash"
 id = "sigmaos-hardware"
+language = "shell"
 license = "GPL-3.0-or-later"
 description = "Hardware inventory — system summary, USB/PCI trees, battery health (lshw/lsusb/lspci)."
 
